@@ -108,3 +108,15 @@ func Test_archivex(t *testing.T) {
 		}
 	}
 }
+
+func TestGetSubDirPreservesDots(t *testing.T) {
+	for _, dir := range []string{"node_modules/graph.ql/lib", ".config/cache"} {
+		got, err := getSubDir(dir, ".", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != dir {
+			t.Errorf("getSubDir(%q, ., false) = %q, want %q", dir, got, dir)
+		}
+	}
+}

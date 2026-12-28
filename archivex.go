@@ -319,25 +319,26 @@ func (t *TarFile) Close() error {
 	return err
 }
 
-func getSubDir(dir string, rootDir string, includeCurrentFolder bool) (subDir string) {
-	subDir = strings.Replace(dir, rootDir, "", 1)
-	// Remove leading slashes, since this is intentionally a subdirectory.
-	if len(subDir) > 0 && subDir[0] == os.PathSeparator {
-		subDir = subDir[1:]
+func getSubDir(dir string, rootDir string, includeCurrentFolder bool) (string, error) {
+	subDir, err := filepath.Rel(rootDir, dir)
+	if err != nil {
+		return "", err
 	}
-	subDir = path.Join(strings.Split(subDir, string(os.PathSeparator))...)
-
 	if includeCurrentFolder {
-		parts := strings.Split(rootDir, string(os.PathSeparator))
-		subDir = path.Join(parts[len(parts)-1], subDir)
+		subDir = filepath.Join(filepath.Base(rootDir), subDir)
 	}
-	return
+	return filepath.ToSlash(subDir), nil
 }
 
 // addAll is used to recursively go down through directories and add each file and directory to an archive, based on an ArchiveWriteFunc given to it
 func addAll(dir, rootDir string, includeCurrentFolder bool, writerFunc ArchiveWriteFunc) error {
 	// Get a list of all entries in the directory, as []os.FileInfo
 	fileInfos, err := ioutil.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	subDir, err := getSubDir(dir, rootDir, includeCurrentFolder)
 	if err != nil {
 		return err
 	}
@@ -358,7 +359,6 @@ func addAll(dir, rootDir string, includeCurrentFolder bool, writerFunc ArchiveWr
 		}
 
 		// Write the entry into the archive
-		subDir := getSubDir(dir, rootDir, includeCurrentFolder)
 		entryName := path.Join(subDir, info.Name())
 		fullPath := path.Join(dir, info.Name())
 		if err := writerFunc(info, reader, entryName, fullPath); err != nil {
